@@ -1,0 +1,604 @@
+local Players = game:GetService("Players")
+local localPlayer = Players.LocalPlayer
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+------------------------------------------------------
+-- GUI erstellen
+------------------------------------------------------
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "AdminMenu"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = localPlayer:WaitForChild("PlayerGui")
+screenGui.Enabled = false -- Start hidden
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 400, 0, 500)
+mainFrame.Position = UDim2.new(0.5, -200, 0.5, -250)
+mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = screenGui
+
+-- Draggable
+mainFrame.Active = true
+mainFrame.Draggable = true
+
+-- Header
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 80)
+header.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+header.Parent = mainFrame
+
+local nameLabel = Instance.new("TextLabel")
+nameLabel.Size = UDim2.new(1, 0, 0.6, 0)
+nameLabel.Position = UDim2.new(0, 0, 0, 5)
+nameLabel.Text = localPlayer.Name
+nameLabel.TextScaled = true
+nameLabel.Font = Enum.Font.SourceSansBold
+nameLabel.TextColor3 = Color3.new(1,1,1)
+nameLabel.BackgroundTransparency = 1
+nameLabel.Parent = header
+
+local teamLabel = Instance.new("TextLabel")
+teamLabel.Size = UDim2.new(1, 0, 0.3, 0)
+teamLabel.Position = UDim2.new(0, 0, 0.6, 0)
+teamLabel.Text = localPlayer.Team and localPlayer.Team.Name or "No Team"
+teamLabel.TextScaled = true
+teamLabel.Font = Enum.Font.SourceSans
+teamLabel.TextColor3 = Color3.fromRGB(200,200,200)
+teamLabel.BackgroundTransparency = 1
+teamLabel.Parent = header
+
+-- Scrollable Frame für Spieler
+local scroll = Instance.new("ScrollingFrame")
+scroll.Size = UDim2.new(1, 0, 1, -80)
+scroll.Position = UDim2.new(0, 0, 0, 80)
+scroll.BackgroundTransparency = 1
+scroll.ScrollBarThickness = 6
+scroll.CanvasSize = UDim2.new(0,0,0,0)
+scroll.Parent = mainFrame
+
+local UIListLayout = Instance.new("UIListLayout")
+UIListLayout.Padding = UDim.new(0,5)
+UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+UIListLayout.Parent = scroll
+
+------------------------------------------------------
+-- Funktionen: Teleport + SpielerItem
+------------------------------------------------------
+local function teleportToPlayer(targetPlayer)
+	local character = localPlayer.Character
+	local targetChar = targetPlayer.Character
+	if character and targetChar and targetChar:FindFirstChild("HumanoidRootPart") then
+		character:WaitForChild("HumanoidRootPart").CFrame =
+			targetChar.HumanoidRootPart.CFrame + Vector3.new(0,3,0)
+	end
+end
+
+local function createPlayerItem(player)
+	local item = Instance.new("TextButton")
+	item.Size = UDim2.new(1, -10, 0, 60)
+	item.BackgroundColor3 = Color3.fromRGB(50,50,50)
+	item.Text = ""
+	item.Parent = scroll
+
+	local leftAvatar = Instance.new("ImageLabel")
+	leftAvatar.Size = UDim2.new(0,50,0,50)
+	leftAvatar.Position = UDim2.new(0,5,0.5,-25)
+	leftAvatar.BackgroundTransparency = 1
+	leftAvatar.Image = "https://www.roblox.com/headshot-thumbnail/image?userId="..player.UserId.."&width=48&height=48&format=png"
+	leftAvatar.Parent = item
+
+	local nameText = Instance.new("TextLabel")
+	nameText.Size = UDim2.new(0.5, 0, 1, 0)
+	nameText.Position = UDim2.new(0.25, 0, 0, 0)
+	nameText.BackgroundTransparency = 1
+	nameText.Text = player.Name
+	nameText.TextScaled = true
+	nameText.TextColor3 = Color3.new(1,1,1)
+	nameText.Font = Enum.Font.SourceSansBold
+	nameText.Parent = item
+
+	local teamBox = Instance.new("Frame")
+	teamBox.Size = UDim2.new(0,10,0,10)
+	teamBox.Position = UDim2.new(0.75, -15, 0.5, -5)
+	teamBox.BorderSizePixel = 0
+	teamBox.BackgroundColor3 = player.Team and player.Team.TeamColor.Color or Color3.fromRGB(120,120,120)
+	teamBox.Parent = item
+
+	local rightAvatar = leftAvatar:Clone()
+	rightAvatar.Position = UDim2.new(1,-55,0.5,-25)
+	rightAvatar.Parent = item
+
+	item.MouseButton1Click:Connect(function()
+		teleportToPlayer(player)
+	end)
+end
+
+local function refreshPlayerList()
+	for _, child in pairs(scroll:GetChildren()) do
+		if child:IsA("TextButton") then child:Destroy() end
+	end
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player ~= localPlayer then
+			createPlayerItem(player)
+		end
+	end
+	-- CanvasSize anpassen
+	scroll.CanvasSize = UDim2.new(0,0,0,UIListLayout.AbsoluteContentSize.Y + 10)
+end
+
+------------------------------------------------------
+-- Nametags
+------------------------------------------------------
+local function addNameTagToCharacter(character, player)
+	local head = character:WaitForChild("Head")
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "NameTag"
+	billboard.Adornee = head
+	billboard.Size = UDim2.new(0, 200, 0, 50)
+	billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+	billboard.AlwaysOnTop = true
+	billboard.Parent = head
+
+	local nameLabel = Instance.new("TextLabel")
+	nameLabel.Size = UDim2.new(1,0,0.6,0)
+	nameLabel.Position = UDim2.new(0,0,0,0)
+	nameLabel.BackgroundTransparency = 1
+	nameLabel.TextScaled = true
+	nameLabel.TextColor3 = Color3.new(1,1,1)
+	nameLabel.Font = Enum.Font.SourceSansBold
+	nameLabel.Text = player.Name
+	nameLabel.Parent = billboard
+
+	local teamLabel = Instance.new("TextLabel")
+	teamLabel.Size = UDim2.new(1,0,0.4,0)
+	teamLabel.Position = UDim2.new(0,0,0.6,0)
+	teamLabel.BackgroundTransparency = 1
+	teamLabel.TextScaled = true
+	teamLabel.TextColor3 = Color3.fromRGB(200,200,200)
+	teamLabel.Font = Enum.Font.SourceSans
+	teamLabel.Text = player.Team and player.Team.Name or "No Team"
+	teamLabel.Parent = billboard
+
+	local colorBox = Instance.new("Frame")
+	colorBox.Size = UDim2.new(0,10,0,10)
+	colorBox.Position = UDim2.new(1,-15,0.5,-5)
+	colorBox.BackgroundColor3 = player.Team and player.Team.TeamColor.Color or Color3.fromRGB(120,120,120)
+	colorBox.BorderSizePixel = 0
+	colorBox.Parent = billboard
+end
+
+local function setupPlayer(player)
+	if player.Character then
+		addNameTagToCharacter(player.Character, player)
+	end
+	player.CharacterAdded:Connect(function(char)
+		addNameTagToCharacter(char, player)
+	end)
+end
+
+------------------------------------------------------
+-- Events verbinden
+------------------------------------------------------
+refreshPlayerList()
+for _,p in ipairs(Players:GetPlayers()) do
+	setupPlayer(p)
+end
+
+Players.PlayerAdded:Connect(function(player)
+	refreshPlayerList()
+	setupPlayer(player)
+end)
+Players.PlayerRemoving:Connect(refreshPlayerList)
+
+------------------------------------------------------
+-- GUI toggle mit F4
+------------------------------------------------------
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then return end
+	if input.KeyCode == Enum.KeyCode.F4 then
+		screenGui.Enabled = not screenGui.Enabled
+	end
+end)
+--// Admin Menu (F4) mit Fly, Noclip, InfJump, TouchKick
+
+local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+
+-- GUI Setup
+local gui = Instance.new("ScreenGui")
+gui.Name = "AdminMenu"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+gui.Enabled = false
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 250, 0, 340)
+frame.Position = UDim2.new(0.5, -125, 0.5, -170)
+frame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+frame.BorderSizePixel = 0
+frame.Parent = gui
+
+local uiCorner = Instance.new("UICorner")
+uiCorner.CornerRadius = UDim.new(0, 10)
+uiCorner.Parent = frame
+
+local title = Instance.new("TextLabel")
+title.Text = "Admin Menu"
+title.Size = UDim2.new(1, -20, 0, 40)
+title.TextScaled = true
+title.BackgroundTransparency = 1
+title.TextColor3 = Color3.new(1,1,1)
+title.Parent = frame
+
+local uiList = Instance.new("UIListLayout")
+uiList.Padding = UDim.new(0, 8)
+uiList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+uiList.VerticalAlignment = Enum.VerticalAlignment.Top
+uiList.Parent = frame
+
+-- Button helper
+local function createButton(text)
+	local b = Instance.new("TextButton")
+	b.Text = text
+	b.Size = UDim2.new(1, -40, 0, 40)
+	b.BackgroundColor3 = Color3.fromRGB(60,60,60)
+	b.TextColor3 = Color3.new(1,1,1)
+	b.TextScaled = true
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 6)
+	corner.Parent = b
+	b.Parent = frame
+	return b
+end
+
+-- STATES
+local infJump = false
+local fly = false
+local noclip = false
+local touchKick = false
+
+-- INFINITE JUMP
+local infBtn = createButton("Infinite Jump")
+infBtn.MouseButton1Click:Connect(function()
+	infJump = not infJump
+	infBtn.BackgroundColor3 = infJump and Color3.fromRGB(0,170,0) or Color3.fromRGB(60,60,60)
+end)
+UserInputService.JumpRequest:Connect(function()
+	if infJump then
+		humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+	end
+end)
+
+-- FLY
+local flyBtn = createButton("Fly")
+flyBtn.MouseButton1Click:Connect(function()
+	fly = not fly
+	flyBtn.BackgroundColor3 = fly and Color3.fromRGB(0,170,0) or Color3.fromRGB(60,60,60)
+
+	if fly then
+		local hrp = character:WaitForChild("HumanoidRootPart")
+		local bodyGyro = Instance.new("BodyGyro", hrp)
+		local bodyVel = Instance.new("BodyVelocity", hrp)
+		bodyGyro.P = 9e4
+		bodyGyro.MaxTorque = Vector3.new(9e9,9e9,9e9)
+		bodyVel.MaxForce = Vector3.new(9e9,9e9,9e9)
+
+		local conn
+		conn = RunService.RenderStepped:Connect(function()
+			if not fly or not hrp or not hrp.Parent then
+				if bodyGyro then bodyGyro:Destroy() end
+				if bodyVel then bodyVel:Destroy() end
+				if conn then conn:Disconnect() end
+				return
+			end
+			local cam = workspace.CurrentCamera
+			local move = Vector3.zero
+			if UserInputService:IsKeyDown(Enum.KeyCode.W) then move += cam.CFrame.LookVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.S) then move -= cam.CFrame.LookVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.A) then move -= cam.CFrame.RightVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.D) then move += cam.CFrame.RightVector end
+			bodyVel.Velocity = move * 60
+		end)
+	end
+end)
+
+-- NOCLIP
+local noclipBtn = createButton("Noclip")
+noclipBtn.MouseButton1Click:Connect(function()
+	noclip = not noclip
+	noclipBtn.BackgroundColor3 = noclip and Color3.fromRGB(0,170,0) or Color3.fromRGB(60,60,60)
+end)
+RunService.Stepped:Connect(function()
+	if noclip and character then
+		for _,part in pairs(character:GetDescendants()) do
+			if part:IsA("BasePart") then
+				part.CanCollide = false
+			end
+		end
+	end
+end)
+
+-- TOUCH KICK
+local kickBtn = createButton("Touch Kick")
+kickBtn.MouseButton1Click:Connect(function()
+	touchKick = not touchKick
+	kickBtn.BackgroundColor3 = touchKick and Color3.fromRGB(0,170,0) or Color3.fromRGB(60,60,60)
+end)
+
+local function onTouched(hit)
+	if not touchKick then return end
+	local otherChar = hit:FindFirstAncestorOfClass("Model")
+	if not otherChar then return end
+	local otherPlayer = Players:GetPlayerFromCharacter(otherChar)
+	if not otherPlayer or otherChar == character then return end
+	local hrp = otherChar:FindFirstChild("HumanoidRootPart")
+	if hrp and character:FindFirstChild("HumanoidRootPart") then
+		local dir = (hrp.Position - character.HumanoidRootPart.Position).Unit
+		local bv = Instance.new("BodyVelocity")
+		bv.Velocity = dir * 150 + Vector3.new(0,60,0)
+		bv.MaxForce = Vector3.new(1e6,1e6,1e6)
+		bv.Parent = hrp
+		game.Debris:AddItem(bv, 0.2)
+	end
+end
+
+local function connectTouch()
+	for _, part in ipairs(character:GetChildren()) do
+		if part:IsA("BasePart") then
+			part.Touched:Connect(onTouched)
+		end
+	end
+end
+
+connectTouch()
+player.CharacterAdded:Connect(function(char)
+	character = char
+	humanoid = char:WaitForChild("Humanoid")
+	task.wait(1)
+	connectTouch()
+end)
+
+-- TOGGLE MENU (F4)
+UserInputService.InputBegan:Connect(function(input, gp)
+	if not gp and input.KeyCode == Enum.KeyCode.F4 then
+		gui.Enabled = not gui.Enabled
+	end
+end)
+loadstring(game:HttpGet('https://raw.githubusercontent.com/DarkNetworks/Infinite-Yield/main/latest.lua'))()
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- GUI erstellen
+local gui = Instance.new("ScreenGui")
+gui.Name = "SpeedGui"
+gui.ResetOnSpawn = false
+gui.Enabled = false -- unsichtbar beim Start
+gui.Parent = playerGui
+
+-- Hauptfenster
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 300, 0, 200)
+frame.Position = UDim2.new(0, 50, 0, 100)
+frame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Parent = gui
+
+-- Kopfzeile (blauer Bereich)
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 30)
+header.Position = UDim2.new(0, 0, 0, 0)
+header.BackgroundColor3 = Color3.fromRGB(0, 120, 255)
+header.BorderSizePixel = 0
+header.Active = true
+header.Parent = frame
+
+-- Titel
+local title = Instance.new("TextLabel")
+title.Text = "Speed Controller"
+title.Size = UDim2.new(1, 0, 1, 0)
+title.BackgroundTransparency = 1
+title.TextColor3 = Color3.new(1, 1, 1)
+title.Font = Enum.Font.SourceSansBold
+title.TextSize = 20
+title.Parent = header
+
+-- Dragging nur über Kopfzeile
+local dragging = false
+local dragOffset
+
+header.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = true
+		dragOffset = input.Position - frame.AbsolutePosition
+	end
+end)
+
+header.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = false
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+		frame.Position = UDim2.new(
+			0,
+			input.Position.X - dragOffset.X,
+			0,
+			input.Position.Y - dragOffset.Y
+		)
+	end
+end)
+
+-- WalkSpeed Label
+local wsLabel = Instance.new("TextLabel")
+wsLabel.Text = "WalkSpeed: 16"
+wsLabel.Position = UDim2.new(0, 10, 0, 40)
+wsLabel.Size = UDim2.new(1, -20, 0, 20)
+wsLabel.BackgroundTransparency = 1
+wsLabel.TextColor3 = Color3.new(1, 1, 1)
+wsLabel.Font = Enum.Font.SourceSans
+wsLabel.TextSize = 16
+wsLabel.TextXAlignment = Enum.TextXAlignment.Left
+wsLabel.Parent = frame
+
+-- WalkSpeed Slider
+local wsSlider = Instance.new("IntValue")
+wsSlider.Value = 16
+
+local wsSliderBar = Instance.new("Frame")
+wsSliderBar.Position = UDim2.new(0, 10, 0, 65)
+wsSliderBar.Size = UDim2.new(1, -20, 0, 10)
+wsSliderBar.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
+wsSliderBar.BorderSizePixel = 0
+wsSliderBar.Parent = frame
+
+local wsSliderKnob = Instance.new("Frame")
+wsSliderKnob.Size = UDim2.new(0, 10, 1, 0)
+wsSliderKnob.Position = UDim2.new(wsSlider.Value / 500, -5, 0, 0)
+wsSliderKnob.BackgroundColor3 = Color3.fromRGB(0, 200, 255)
+wsSliderKnob.BorderSizePixel = 0
+wsSliderKnob.Parent = wsSliderBar
+
+-- VehicleSpeed Label
+local vsLabel = Instance.new("TextLabel")
+vsLabel.Text = "VehicleSpeed: 50"
+vsLabel.Position = UDim2.new(0, 10, 0, 90)
+vsLabel.Size = UDim2.new(1, -20, 0, 20)
+vsLabel.BackgroundTransparency = 1
+vsLabel.TextColor3 = Color3.new(1, 1, 1)
+vsLabel.Font = Enum.Font.SourceSans
+vsLabel.TextSize = 16
+vsLabel.TextXAlignment = Enum.TextXAlignment.Left
+vsLabel.Parent = frame
+
+-- VehicleSpeed Slider
+local vsSlider = Instance.new("IntValue")
+vsSlider.Value = 50
+
+local vsSliderBar = Instance.new("Frame")
+vsSliderBar.Position = UDim2.new(0, 10, 0, 115)
+vsSliderBar.Size = UDim2.new(1, -20, 0, 10)
+vsSliderBar.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
+vsSliderBar.BorderSizePixel = 0
+vsSliderBar.Parent = frame
+
+local vsSliderKnob = Instance.new("Frame")
+vsSliderKnob.Size = UDim2.new(0, 10, 1, 0)
+vsSliderKnob.Position = UDim2.new(vsSlider.Value / 500, -5, 0, 0)
+vsSliderKnob.BackgroundColor3 = Color3.fromRGB(0, 255, 100)
+vsSliderKnob.BorderSizePixel = 0
+vsSliderKnob.Parent = vsSliderBar
+
+-- Slider-Funktion
+local function updateKnob(bar, knob, x, label, prop)
+	local percent = math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+	local value = math.floor(percent * 500)
+	knob.Position = UDim2.new(percent, -5, 0, 0)
+	label.Text = prop .. ": " .. tostring(value)
+	return value
+end
+
+-- Interaktives Ziehen der Slider
+local wsDragging = false
+local vsDragging = false
+
+wsSliderBar.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		wsDragging = true
+		wsSlider.Value = updateKnob(wsSliderBar, wsSliderKnob, input.Position.X, wsLabel, "WalkSpeed")
+	end
+end)
+
+vsSliderBar.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		vsDragging = true
+		vsSlider.Value = updateKnob(vsSliderBar, vsSliderKnob, input.Position.X, vsLabel, "VehicleSpeed")
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		wsDragging = false
+		vsDragging = false
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement then
+		if wsDragging then
+			wsSlider.Value = updateKnob(wsSliderBar, wsSliderKnob, input.Position.X, wsLabel, "WalkSpeed")
+		end
+		if vsDragging then
+			vsSlider.Value = updateKnob(vsSliderBar, vsSliderKnob, input.Position.X, vsLabel, "VehicleSpeed")
+		end
+	end
+end)
+
+-- Anwenden Button
+local applyButton = Instance.new("TextButton")
+applyButton.Text = "Anwenden"
+applyButton.Position = UDim2.new(0.5, -50, 1, -40)
+applyButton.Size = UDim2.new(0, 100, 0, 30)
+applyButton.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
+applyButton.TextColor3 = Color3.new(1, 1, 1)
+applyButton.Font = Enum.Font.SourceSansBold
+applyButton.TextSize = 18
+applyButton.Parent = frame
+
+applyButton.MouseButton1Click:Connect(function()
+	local character = player.Character or player.CharacterAdded:Wait()
+	local humanoid = character:FindFirstChildWhichIsA("Humanoid")
+	if humanoid then
+		humanoid.WalkSpeed = wsSlider.Value
+	end
+
+	-- aktuelles Fahrzeug setzen
+	if humanoid and humanoid.SeatPart and humanoid.SeatPart:IsA("VehicleSeat") then
+		humanoid.SeatPart.MaxSpeed = vsSlider.Value
+	end
+end)
+
+-- STRG + Linksklick Teleportation
+local ctrlHeld = false
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if input.KeyCode == Enum.KeyCode.LeftControl then
+		ctrlHeld = true
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input, processed)
+	if input.KeyCode == Enum.KeyCode.LeftControl then
+		ctrlHeld = false
+	end
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 and ctrlHeld and not processed then
+		local mouse = player:GetMouse()
+		local character = player.Character or player.CharacterAdded:Wait()
+		local hrp = character:FindFirstChild("HumanoidRootPart")
+		if hrp and mouse and mouse.Hit then
+			local pos = mouse.Hit.Position
+			hrp.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
+		end
+	end
+end)
+
+-- F4 zum Ein-/Ausblenden
+UserInputService.InputBegan:Connect(function(input, processed)
+	if not processed and input.KeyCode == Enum.KeyCode.F4 then
+		gui.Enabled = not gui.Enabled
+	end
+end)
